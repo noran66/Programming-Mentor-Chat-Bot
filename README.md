@@ -12,7 +12,8 @@ Instead of immediately providing complete solutions, CodeBuddy guides students s
 
 - **Interactive Workspace:** Displays programming problems, a code editor, and execution results.
 - **Progressive Hints:** Provides hints one at a time, following a four-level hint ladder.
-- **Code Execution:** Runs Python code against predefined test cases and displays the results.
+- **Problem Bank:** 30 problems from Easy to Hard (loops, strings, hash maps, stacks, sorting, sliding window, dynamic programming, two pointers). Choose one or press "Next problem".
+- **Code Execution:** Runs Python code against predefined test cases (hard problems include large inputs, so brute-force code times out).
 - **Code Review:** Identifies potential issues in submitted code and provides evidence.
 - **Problem Analysis:** Explains problem statements, constraints, and edge cases.
 - **Complexity Estimation:** Provides estimated time and space complexity based on code patterns.
@@ -51,13 +52,25 @@ The system also provides progressive hints and requires user confirmation before
 
 ## 5. Models and External Services
 
-The current running prototype uses predefined backend logic, a team-written problem bank, and a hint ladder.
+CodeBuddy is a **hybrid** system:
 
-It does not call an external LLM API in the current application build.
+| Done by the AI model (`llm.py`) | Always done by fixed rules (`app.py`) |
+|---|---|
+| Writing hints (level 1-4), reviews, problem analysis, concept and simpler explanations | Running your code against the tests (real execution, 3-second limit) |
+| Pointing to the likely cause after a failed test | Hint ladder level, the "are you sure?" gate before the full solution |
+| Answering free-text questions (English, Arabic, Egyptian Arabic) | Safety filter, progress tracking, confidence caps |
 
-**API Key:** No API key is required to run the current prototype.
+Every AI answer is checked before it is shown: replies that contain code or copy lines of the reference solution are dropped, and a review without a test run can never be labelled "Confirmed". If the AI is off, the key is missing or the provider fails, CodeBuddy automatically falls back to the original rule-based answers, so the app always works.
 
-Note: `main.py` contains a separate Anthropic API integration prototype. It is not connected to the current frontend workflow.
+The AI is reached through any OpenAI-compatible endpoint. Default: **AgentRouter** (`https://agentrouter.org/v1`).
+
+**Setup**
+
+1. Create a key at https://agentrouter.org/console/token
+2. Copy `.env.example` to `.env` and put your key and model name in it (or set the environment variables `AGENTROUTER_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`).
+3. Start the app. Open `http://127.0.0.1:8000/api/status` to check `llm_enabled` and `last_error`. Each chat message shows **(AI)** or **(rules)**.
+
+**Known issue with AgentRouter:** it only accepts requests from some approved clients and may answer `401 unauthorized client detected` to normal API calls (you will then see this in `last_error` and the app keeps working in rule mode). Ask AgentRouter support (their Discord / email) how to use your key from your own app, or set `LLM_BASE_URL` and `LLM_API_KEY` to another OpenAI-compatible provider. Do not hard-code your key in the source.
 
 ## 6. Installation
 
@@ -97,11 +110,11 @@ The application will display the CodeBuddy landing page.
 
 ## 8. System Limitations
 
-- The current problem bank contains only one programming problem: Maximum of a List.
+- The problem bank has 30 problems (10 Easy, 11 Medium, 9 Hard) defined in `problems.py`; adding a problem means adding one `Q(...)` entry.
 - Actual code execution and test-case evaluation are supported for Python only. C++ and Java are available for code review but cannot be executed.
 - Complexity analysis provides estimates based on code patterns and does not measure actual execution performance.
 - User sessions and progress data are stored in memory and are not permanently saved.
-- The current application uses predefined backend responses rather than a live LLM-powered coaching system.
+- AI answers need an API key and internet; they can still be wrong, which is why every answer shows its reason, evidence and confidence. Without a key the app uses rule-based answers.
 - The code execution feature has a 3-second execution time limit.
 
 ## 9. Project Structure
@@ -119,6 +132,18 @@ Programming-Mentor-Chat-Bot/
 │   └── index.html
 │       └── Frontend interface and JavaScript logic.
 │
+├── problems.py
+│   └── Problem bank: statements, tests, 4-level hints, reference solutions, common-bug detectors.
+│
+├── llm.py
+│   └── AI client (OpenAI-compatible, AgentRouter by default) and the mentor system prompt.
+│
+├── test_llm.py
+│   └── Tests of the AI layer with a fake server (no key needed).
+│
+├── test_bank.py
+│   └── Sanity checks for every problem (python test_bank.py).
+│
 ├── make_script.py
 │   └── Rebuilds the demonstration script from backend responses.
 │
@@ -133,4 +158,4 @@ Programming-Mentor-Chat-Bot/
 
 The current prototype uses synthetic programming data and does not require users to provide personal information.
 
-Session information, including attempts, hints, and feedback, is maintained in memory during the running application and is not permanently stored.
+When AI mode is on, your code, test results and chat messages are sent to the AI provider to write the answer; do not enter personal data. Session information, including attempts, hints, and feedback, is maintained in memory during the running application and is not permanently stored.
